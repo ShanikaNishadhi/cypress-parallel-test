@@ -57,7 +57,7 @@ jobs:
           set +e
           node cov-demo/server.js &
           for n in 1 2 3; do for w in 1 2 4; do
-            rm -rf .nyc_output coverage-report
-            npx cypress run --browser chrome --config-file cov-demo/cypress.config.js --workers $w > out-$w-$n.txt 2>&1; echo "workers $w exit $?"
-            node cov-demo/show.mjs "workers $w run $n" || tail -30 out-$w-$n.txt
+            rm -rf .nyc_output coverage
+            npx cypress run --browser chrome --config-file cypress.coverage.config.js --workers $w > out-$w-$n.txt 2>&1; echo "workers $w exit $?"
+            node cov-demo/show.mjs "workers $w run $n" || (find . -name out.json -not -path "./node_modules/*"; tail -30 out-$w-$n.txt)
           done; done
