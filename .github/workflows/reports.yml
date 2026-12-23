@@ -1,0 +1,61 @@
+name: Merged report and code coverage
+on:
+  push:
+    paths: ['.github/workflows/reports.yml', 'coverage/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-audit --no-fund && npm install --no-save --no-audit --no-fund mochawesome@8
+      - run: |
+          node server.js &
+          npx cypress run --browser chrome --spec 'cypress/e2e/shared-fixed/**,cypress/e2e/text/**' --shard ${{ matrix.shard }}/2 --workers 2 --reporter mochawesome --reporter-options "reportDir=results,reportFilename=[hash],html=false"
+      - run: ls -la results
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results-${{ matrix.shard }}
+          path: results
+  report:
+    needs: test
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: results
+          merge-multiple: true
+      - run: |
+          npx --yes mochawesome-merge@5 "results/*.json" > report.json
+          npx --yes mochawesome-report-generator@6 report.json --reportDir final
+          node -e 'const s=require("./report.json").stats;console.log("RESULT merged",JSON.stringify({specs:s.suites,tests:s.tests,passes:s.passes,failures:s.failures}))'
+          ls -la results final
+      - uses: actions/upload-artifact@v7
+        with:
+          name: final-report
+          path: final
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-audit --no-fund && npm install --no-save --no-audit --no-fund @cypress/code-coverage@4.1.3 nyc @babel/core @babel/preset-env babel-loader webpack
+      - run: npx nyc instrument coverage/app coverage/instrumented && ls coverage/instrumented
+      - run: |
+          node coverage/server.js &
+          for n in 1 2 3; do for w in 1 2 4; do
+            rm -rf .nyc_output coverage-report
+            npx cypress run --browser chrome --config-file coverage/cypress.config.js --workers $w > out-$w-$n.txt 2>&1; echo "workers $w exit $?"
+            node coverage/show.mjs "workers $w run $n" || tail -30 out-$w-$n.txt
+          done; done

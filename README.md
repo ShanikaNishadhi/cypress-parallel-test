@@ -9,3 +9,4 @@ Times `cypress run --workers` and `--shard` (new in Cypress 16.7.0) on GitHub's 
 - `cypress/e2e/text`: `cy.getByText()` compared with `cy.contains()`.
 
 Every result is in the Actions tab, on lines that start with `RESULT`.
+- `coverage`: four specs that each cover one file, run with `@cypress/code-coverage` 4.1.3.
