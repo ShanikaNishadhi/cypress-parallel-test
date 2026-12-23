@@ -1,0 +1,54 @@
+name: Cypress parallel test
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workers:
+    # Three separate machines. Each runs every worker count, in a different order.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        order: ['1 2 3 4 6', '6 4 3 2 1', '3 1 6 2 4']
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-audit --no-fund && npx cypress verify
+      - run: nproc; free -g; lscpu | grep 'Model name'; google-chrome --version
+      - name: Warm-up run, not counted
+        run: node run.mjs warmup --spec cypress/e2e/independent/spec1.cy.js
+      - run: for w in ${{ matrix.order }}; do node run.mjs workers-$w --spec 'cypress/e2e/independent/**' --workers $w; done
+  shards:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-audit --no-fund && npx cypress verify
+      - run: |
+          node run.mjs warmup --spec cypress/e2e/independent/spec1.cy.js
+          node run.mjs shard-${{ matrix.shard }}of2 --spec 'cypress/e2e/independent/**' --shard ${{ matrix.shard }}/2
+          node run.mjs shard-${{ matrix.shard }}of2-workers2 --spec 'cypress/e2e/independent/**' --shard ${{ matrix.shard }}/2 --workers 2
+          grep -E 'Shard:|Running:' out/shard-*.txt
+  behaviour:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-audit --no-fund && npx cypress verify
+      - name: Shared data, one worker and four
+        run: |
+          for n in 1 2 3; do for w in 1 4; do node run.mjs shared-w$w-run$n --spec 'cypress/e2e/shared/**' --workers $w; done; done
+          tail -30 out/shared-w4-run1.txt
+      - name: getByText
+        run: node run.mjs text --spec 'cypress/e2e/text/**'; cat out/text.txt
+      - name: Rejected combinations
+        run: |
+          node run.mjs err-shard-record --shard 1/2 --record --key x; cat out/err-shard-record.txt
+          node run.mjs err-no-exit --workers 2 --no-exit; cat out/err-no-exit.txt
+          node run.mjs empty-shard --spec cypress/e2e/independent/spec1.cy.js --shard 2/2; tail -15 out/empty-shard.txt
