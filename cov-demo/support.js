@@ -1,1 +1,1 @@
-import '@cypress/code-cov-demo/support';
+import '@cypress/code-coverage/support';

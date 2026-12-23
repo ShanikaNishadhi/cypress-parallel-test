@@ -37,6 +37,7 @@ jobs:
           path: results
           merge-multiple: true
       - run: |
+          mkdir -p final
           npx --yes junit-report-merger final/report.xml "results/*.xml"
           ls results
           echo "RESULT merged $(grep -o '<testcase ' final/report.xml | wc -l) tests, $(grep -o '<failure' final/report.xml | wc -l) failures from $(ls results | wc -l) files"
