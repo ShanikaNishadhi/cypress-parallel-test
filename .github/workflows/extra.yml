@@ -1,0 +1,31 @@
+name: Shared data fix and uneven shards
+on:
+  push:
+    paths: ['.github/workflows/extra.yml', 'cypress/e2e/shared-fixed/**', 'cypress/e2e/uneven/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-audit --no-fund && npx cypress verify
+      - run: |
+          for n in 1 2 3; do
+            node run.mjs shared-w4-run$n --spec 'cypress/e2e/shared/**' --workers 4
+            node run.mjs fixed-w4-run$n --spec 'cypress/e2e/shared-fixed/**' --workers 4
+          done
+          grep -hE 'passed|failed \(' out/*.txt
+  uneven:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-audit --no-fund && npx cypress verify
+      - run: |
+          node run.mjs warmup --spec cypress/e2e/independent/spec1.cy.js
+          node run.mjs uneven-shard1 --spec 'cypress/e2e/uneven/**' --shard 1/2
+          node run.mjs uneven-shard2 --spec 'cypress/e2e/uneven/**' --shard 2/2
+          node run.mjs uneven-workers2 --spec 'cypress/e2e/uneven/**' --workers 2

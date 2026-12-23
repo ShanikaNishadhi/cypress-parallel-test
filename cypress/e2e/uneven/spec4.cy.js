@@ -1,0 +1,12 @@
+// Every test uses its own item name, so specs can run at the same time.
+describe('uneven 4', () => {
+  for (let t = 1; t <= 5; t++) {
+    it('adds item ' + t, () => {
+      const name = 's4-t' + t + '-' + Date.now();
+      cy.visit('/');
+      cy.get('#n').type(name);
+      cy.contains('button', 'Add item').click();
+      cy.contains('li', name).should('be.visible');
+    });
+  }
+});

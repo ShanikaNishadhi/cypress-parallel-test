@@ -1,6 +1,5 @@
 name: Cypress parallel test
 on:
-  push:
   workflow_dispatch:
 permissions:
   contents: read
